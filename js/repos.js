@@ -17,12 +17,20 @@ const chipsEl = document.getElementById('lang-chips');
 let repos = [];
 let langActivo = '';
 
-/* Construye la cinta + chips con los lenguajes de los repos */
+/* Construye la cinta + chips con los lenguajes de programación reales */
 function renderLangs(items) {
   const conteo = {};
-  items.forEach((r) => { if (r.language) conteo[r.language] = (conteo[r.language] || 0) + 1; });
+  const EXCLUDED_LANGS = new Set(['HTML', 'CSS']);
+  items.forEach((r) => {
+    if (r.language && !EXCLUDED_LANGS.has(r.language)) {
+      conteo[r.language] = (conteo[r.language] || 0) + 1;
+    }
+  });
   const langs = Object.entries(conteo).sort((a, b) => b[1] - a[1]);
-  if (!langs.length) return;
+  if (!langs.length) {
+    summaryEl.hidden = true;
+    return;
+  }
   const total = langs.reduce((s, [, n]) => s + n, 0);
 
   summaryEl.hidden = false;
@@ -62,7 +70,7 @@ function aplicarFiltro() {
     (r.name.toLowerCase().includes(q) ||
       (r.language || '').toLowerCase().includes(q) ||
       (r.description || '').toLowerCase().includes(q))
-  ));
+  ).filter((r) => r.language !== 'HTML' && r.language !== 'CSS'));
 }
 
 function skeletons() {
@@ -76,12 +84,13 @@ function skeletons() {
 }
 
 function render(items) {
-  countEl.textContent = `[ ${items.length} REPOSITORIO${items.length === 1 ? '' : 'S'} ]`;
-  if (!items.length) {
+  const visibleItems = items.filter((r) => r.language !== 'HTML' && r.language !== 'CSS');
+  countEl.textContent = `[ ${visibleItems.length} REPOSITORIO${visibleItems.length === 1 ? '' : 'S'} ]`;
+  if (!visibleItems.length) {
     list.innerHTML = '<p class="repo-error">Sin resultados para ese filtro.</p>';
     return;
   }
-  list.innerHTML = items.map((r, i) => {
+  list.innerHTML = visibleItems.map((r, i) => {
     const lang = r.language
       ? `<span class="lang-badge"><i style="background:${LANG_COLORS[r.language] || '#71717A'}"></i>${r.language}</span>`
       : '';
@@ -108,6 +117,7 @@ async function loadRepos() {
     const res = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?per_page=100&sort=updated`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     repos = await res.json();
+    repos = repos.filter((r) => r.language !== 'HTML' && r.language !== 'CSS');
     renderLangs(repos);
     render(repos);
   } catch (err) {
